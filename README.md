@@ -59,7 +59,7 @@ Important:
 
 - Use **in-memory storage only**. No database and no files.
 - The frontend is provided and should not be modified as part of the exercise.
-- The backend included in this repository is only a template. You must implement the missing logic.
+- The backend currently includes in-memory task CRUD and Groq-backed instruction routing. Audio transcription and the complete frontend flow are still pending.
 
 ---
 
@@ -141,7 +141,7 @@ npm run dev
 
 - [x] Create a module-level `tasks` list with `id`, `title`, and `done`, using unique incremental IDs.
 - [x] Implement `GET /tasks`, `POST /tasks`, `PUT /tasks/{task_id}`, `PATCH /tasks/{task_id}`, and `DELETE /tasks/{task_id}` using in-memory state.
-- [ ] Implement `POST /instruction` to receive `{ "transcription": "..." }`, call Groq, and return **only** routing JSON (no task execution):
+- [x] Implement `POST /instruction` to receive `{ "transcription": "..." }`, call Groq, and return **only** routing JSON (no task execution):
 
 ```json
 {
@@ -154,7 +154,26 @@ npm run dev
 - [ ] Implement `POST /transcribe` to accept `multipart/form-data`, convert audio to text, reuse `/instruction` logic, execute the selected action, and return `transcription`, `instruction`, and `result`.
 - [ ] Do not hardcode intent matching with manual rules such as `if "add" in text`.
 
-The task list exists only in process memory and resets when the backend restarts. Automated CRUD tests can be run with `python -m unittest discover -s tests -v` (or `uv run python -m unittest discover -s tests -v` when using `uv`).
+The task list exists only in process memory and resets when the backend restarts. Instruction routing uses Groq's `llama-3.1-8b-instant` model with JSON Object Mode. Configure `GROQ_API_KEY` in your local `.env` file (never commit it); `GROQ_MODEL` and `REQUEST_TIMEOUT_SECONDS` can override the configured model and timeout. No real API key is required to run tests: the provider SDK is mocked.
+
+Run all automated tests with `python -m unittest discover -s tests -v` (or `uv run python -m unittest discover -s tests -v` when using `uv`).
+
+Example request:
+
+```http
+POST /instruction
+Content-Type: application/json
+
+{"transcription": "Añade comprar leche a mi lista"}
+```
+
+Example response:
+
+```json
+{"endpoint": "/tasks", "method": "POST", "params": {"title": "Comprar leche"}}
+```
+
+`POST /instruction` only interprets and validates routing; it does not run the task operation. `POST /transcribe` and the end-to-end audio/frontend flow remain pending.
 
 ⚠️ **IMPORTANT:** The frontend does not resolve intents with Web Speech API. It only captures audio (up to 20 seconds), sends it to `POST /transcribe`, and shows backend transcription to debug STT vs. routing issues.
 
