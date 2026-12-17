@@ -28,6 +28,12 @@ The frontend is already built. It records up to **20 seconds** of audio in the b
 
 Your job is to implement the backend so the full voice-to-action flow works end to end.
 
+## Project status and technologies
+
+This repository contains a FastAPI/Pydantic backend, a provided TypeScript/Vite frontend, an in-memory task store, and Groq integrations for instruction routing and audio transcription. No database or file persistence is used for tasks. Groq uses `llama-3.1-8b-instant` for routing and `whisper-large-v3-turbo` for speech-to-text by default; both can be configured through environment variables.
+
+The automated suite and frontend production build pass. During the latest real-service check, Groq returned HTTP 403 for both the model catalogue and an instruction request. Consequently, Groq model availability for this account, successful real routing/transcription, and the end-to-end frontend task flow are **not verified**. The browser reached the backend, but the manual text flow displayed a sanitized 502 provider error. See “Integration validation” below; do not interpret mocked tests as proof of a working Groq credential.
+
 ---
 
 ## How the project works
@@ -115,9 +121,22 @@ git remote set-url origin https://github.com/YOUR_USERNAME/YOUR_REPOSITORY
 
 ### Backend setup
 
-Create a `.env` file from `.env.example` and fill in your Groq credentials.
+Create a local `.env` file from `.env.example`, then replace the placeholder with a Groq API key from your own account. Do not commit `.env`, paste its contents into chat, or put the key in frontend variables. `.env` is ignored by Git and the application stores the key as a Pydantic `SecretStr`.
 
-Install dependencies and run the API:
+PowerShell example (from the repository root):
+
+```powershell
+py -m venv .venv
+& .\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+Copy-Item .env.example .env
+# Edit .env locally and set GROQ_API_KEY without sharing it.
+python -m uvicorn src.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+If the virtual environment and dependencies already exist, activate it and start Uvicorn directly. The API documentation is at `http://127.0.0.1:8000/docs`.
+
+Alternatively, when `uv` is installed, use the existing project configuration:
 
 ```bash
 uv sync
@@ -126,7 +145,7 @@ uv run uvicorn src.main:app --reload
 
 ### Frontend setup
 
-Create `frontend/.env` from `frontend/.env.example`.
+Create ignored `frontend/.env` from the tracked `frontend/.env.example`; its default `VITE_API_BASE_URL` is `http://127.0.0.1:8000`. Keep the browser origin consistent with the backend `ALLOWED_ORIGINS` setting.
 
 Run the frontend:
 
@@ -135,6 +154,8 @@ cd frontend
 npm install
 npm run dev
 ```
+
+The default Vite address is `http://localhost:5173`; for local microphone testing, use a supported browser and grant microphone permission. Vite's localhost origin is allowed by the default CORS configuration. If using another host or port, add that exact origin to `ALLOWED_ORIGINS` in the backend `.env` and restart the API.
 
 ---
 
@@ -156,6 +177,53 @@ npm run dev
 - [ ] Do not hardcode intent matching with manual rules such as `if "add" in text`.
 
 The task list exists only in process memory and resets when the backend restarts. Groq performs audio transcription with `GROQ_TRANSCRIPTION_MODEL` (default `whisper-large-v3-turbo`) and instruction routing with `GROQ_MODEL` (default `llama-3.1-8b-instant`, JSON Object Mode). Configure `GROQ_API_KEY` in your local `.env` file (never commit it). `REQUEST_TIMEOUT_SECONDS` controls provider timeouts and `ALLOWED_ORIGINS` configures CORS. No real API key or network access is required to run tests: provider SDK calls are mocked.
+
+## API endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/tasks` | List tasks. |
+| POST | `/tasks` | Create `{ "title": "...", "done": false }`; returns 201. |
+| PUT | `/tasks/{task_id}` | Replace a task with `title` and `done`. |
+| PATCH | `/tasks/{task_id}` | Change a non-empty `title`, `done`, or both. |
+| DELETE | `/tasks/{task_id}` | Delete a task and return a JSON confirmation. |
+| POST | `/instruction` | Ask Groq for a strictly validated route; does not execute it. |
+| POST | `/transcribe` | Transcribe audio or accept manual text, route it, execute an allowlisted task action, and return the transcription, instruction, and result. |
+
+Example CRUD requests:
+
+```http
+POST /tasks
+Content-Type: application/json
+
+{"title":"Comprar leche"}
+```
+
+```http
+PATCH /tasks/1
+Content-Type: application/json
+
+{"done":true}
+```
+
+`POST /instruction` takes `{"transcription":"Agrega comprar leche a mi lista"}`. A successful response has exactly `endpoint`, `method`, and `params`, for example `{"endpoint":"/tasks","method":"POST","params":{"title":"Comprar leche"}}`. `/transcribe` accepts that same JSON transcription, or multipart form data containing `file` and optional `language`. Its successful response shape is `{"transcription":"...","instruction":{"endpoint":"...","method":"...","params":{}},"result":...}`.
+
+The routing system prompt instructs Groq to return JSON only. The backend validates the JSON structure, allowed path/method combinations, IDs, and operation-specific parameters before dispatch. It does not classify intent using keyword matching. Unsupported routes, malformed model output, ambiguous intent, and provider failures are rejected without executing a task mutation.
+
+## Integration validation
+
+Latest local validation (2026-12-16):
+
+- **Automated backend tests:** 48/48 passed. These mock Groq and verify application behavior; they do not prove live provider integration.
+- **Backend/OpenAPI:** FastAPI started on `127.0.0.1:8000`; `/docs` returned 200 and all CRUD, `/instruction`, and `/transcribe` operations appeared in OpenAPI.
+- **CORS:** preflight from `http://127.0.0.1:5173` returned 200 with the expected allow-origin/method/header fields. An unlisted origin was rejected (400, no allow-origin header).
+- **Frontend:** Vite loaded at `http://127.0.0.1:5173`; TypeScript/Vite production build passed. The browser manual-text request reached `/transcribe` but showed a sanitized 502 after Groq returned 403. Therefore frontend create/list/update/delete through natural-language flow has not been verified against the real LLM.
+- **Direct CRUD smoke test:** create, list, PUT, PATCH, delete, missing-ID 404, and empty-text 422 were checked against the local server. The task was removed after the check. An invalid text request did not change the task list.
+- **Groq live checks:** both the model-list request and the real `/instruction` call returned HTTP 403. The configured model names could not be confirmed as available to this account. Check Groq Console access, key permissions/account status, and current model IDs; then repeat the live checks. No credentials or mock keys should be used to claim success.
+- **Audio/microphone:** no successful live Whisper transcription or real microphone-to-task flow was verified. To finish this check, start backend and frontend, open the Vite URL in a browser, grant microphone permission, choose Spanish, record a spoken command for a few seconds, stop or wait for the 20-second cap, then confirm visible transcription and task result. The recording endpoint accepts up to 25 MiB and supported audio formats.
+- **Frontend dependencies:** `npm audit fix` updated only `frontend/package-lock.json`; the build still passes and `npm audit` reports 0 vulnerabilities. Frontend source files were not changed.
+
+For a manual text-flow check after Groq access is fixed: use the frontend fallback to create a task, then issue list, complete/update, rename, and delete commands. Verify every displayed transcription/instruction/result and confirm the task list after each operation. Repeat with an actual microphone recording. Do not call the project fully end-to-end verified until these real-provider and microphone checks succeed.
 
 Run all automated tests with `python -m unittest discover -s tests -v` (or `uv run python -m unittest discover -s tests -v` when using `uv`).
 
