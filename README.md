@@ -7,32 +7,78 @@ By [@ehiber](https://github.com/ehiber) and [other contributors](https://github.
 [![build by developers](https://img.shields.io/badge/build_by-Developers-blue)](https://4geeks.com)
 [![4Geeks Academy](https://img.shields.io/twitter/follow/4geeksacademy?style=social&logo=x)](https://x.com/4geeksacademy)
 
-_Estas instrucciones tambien estan disponibles en [espanol](./README.es.md)._
+_These instructions are also available in [Spanish](./README.es.md)._
 
-**Before you start**: Read the [how to start a coding project](https://4geeks.com/lesson/how-to-start-a-project) guide before writing code.
+**Project background**: This submission follows the [4Geeks Academy coding project](https://4geeks.com/lesson/how-to-start-a-project) template.
 
-> We need you! These exercises are built and maintained in collaboration with people like you. If you find any bug 🐞 or typo, please contribute and/or report it.
+> This project template is built and maintained in collaboration with contributors. For template issues, please contribute and/or report them.
 
 <!-- endhide -->
 
 ---
 
-## 🎯 Your challenge
+## 🎯 Academic submission
 
-This repository is the starter template for the **Voice Command API** project.
+This is the completed student implementation of the **Voice Command API** academic project, based on the starter template maintained by 4Geeks Academy.
 
-The frontend is already built. It records up to **20 seconds** of audio in the browser, sends that audio to your backend, and shows:
+The frontend provided by the academy records up to **20 seconds** of audio in the browser, sends that audio to the backend, and shows:
 
 - the transcription returned by the API
 - the final task response returned by the API
 
-Your job is to implement the backend so the full voice-to-action flow works end to end.
+The backend implementation, documentation, and automated tests are complete. Real Groq integration could not be verified because of the externally reported access restriction described below.
 
 ## Project status and technologies
 
-This repository contains a FastAPI/Pydantic backend, a provided TypeScript/Vite frontend, an in-memory task store, and Groq integrations for instruction routing and audio transcription. No database or file persistence is used for tasks. Groq uses `llama-3.1-8b-instant` for routing and `whisper-large-v3-turbo` for speech-to-text by default; both can be configured through environment variables.
+This repository contains a FastAPI/Pydantic backend, a provided TypeScript/Vite frontend, an in-memory task store, and configured Groq integrations for instruction routing and audio transcription. No database or file persistence is used for tasks. The defaults are `llama-3.1-8b-instant` for routing and `whisper-large-v3-turbo` for speech-to-text; provider execution is not verified due to the access limitation below. Both model names can be configured through environment variables.
 
-The automated suite and frontend production build pass. During the latest real-service check, Groq returned HTTP 403 for the model catalogue. The SDK exposed only a generic forbidden response (no structured provider code or category), so the account-level cause and model availability cannot be determined. Successful real routing/transcription and the end-to-end frontend task flow are **not verified**. The browser reached the backend, but the manual text flow displayed a sanitized 502 provider error. See “Integration validation” below; do not interpret mocked tests as proof of a working Groq credential.
+**Implementation is complete and ready for academic submission; live Groq integration could not be verified because of geographic access restrictions.**
+
+## Estado de entrega y limitación de acceso a Groq
+
+### Contexto
+
+El estudiante confirmó que Groq restringe la disponibilidad desde su país de residencia, lo que le impide utilizar el servicio y acceder a Groq Console. Durante las pruebas reales de integración, las solicitudes al catálogo de modelos y de interpretación devolvieron **HTTP 403 Forbidden**. La respuesta observada no incluyó un código estructurado que identificara la política exacta del proveedor. Por tanto, la restricción geográfica comunicada por el estudiante debe distinguirse del 403 observado: este último, por sí solo, no determina la causa precisa.
+
+### Funcionalidades implementadas
+
+- API FastAPI con los cinco endpoints CRUD (`GET`, `POST`, `PUT`, `PATCH`, `DELETE` en `/tasks`).
+- Almacenamiento de tareas exclusivamente en memoria.
+- `POST /instruction` integrado con el SDK Groq, system prompt y validación estricta del enrutamiento.
+- `POST /transcribe` para audio y texto manual.
+- Ejecución de operaciones permitidas mediante un despachador interno con allowlist.
+- Frontend Vite proporcionado por la academia; su código no fue modificado.
+- Configuración mediante variables de entorno.
+- Protección de `GROQ_API_KEY` con `SecretStr` y exclusión de `.env` mediante `.gitignore`.
+
+### Evidencias verificadas localmente
+
+- 48/48 pruebas automatizadas aprobadas; las llamadas al proveedor se simulan mediante mocks.
+- Validación local del CRUD.
+- Respuestas HTTP y rutas de OpenAPI comprobadas.
+- CORS comprobado para origen permitido y no permitido.
+- Compilación de producción del frontend completada correctamente.
+- Validación mediante mocks y manejo controlado de errores del proveedor.
+
+### Limitación externa
+
+No pudo verificarse con el servicio real la interpretación de instrucciones mediante Groq, la transcripción de audio con Whisper, la ejecución completa de instrucciones naturales desde la interfaz ni el flujo de voz con micrófono real. Las pruebas simuladas no son pruebas reales del proveedor. Tampoco fue posible producir el video o GIF de voz real solicitado por la plantilla; no se presenta ninguna demostración simulada. Las evidencias alternativas anteriores son complementarias y no sustituyen automáticamente un requisito obligatorio; la aceptación de esta excepción corresponde a 4Geeks Academy.
+
+### Reproducción futura
+
+En un entorno donde Groq esté autorizado:
+
+1. Configurar una clave API válida en `.env`; no publicarla.
+2. Verificar qué modelos puede usar la cuenta.
+3. Iniciar el backend usando el comando a continuación.
+4. Iniciar el frontend usando el comando a continuación.
+5. Verificar el flujo de texto y, con permiso de micrófono, el flujo de voz.
+
+No es necesario modificar la lógica CRUD para estas verificaciones.
+
+### Nota académica
+
+> El proyecto se entrega con la implementación del backend, documentación y pruebas automatizadas completadas. La validación real de los servicios de Groq y la demostración de voz a acción no pudieron realizarse debido a restricciones geográficas de acceso al proveedor desde el país de residencia del estudiante. Se adjuntan las evidencias técnicas disponibles y se solicita considerar esta limitación externa durante la evaluación.
 
 ---
 
@@ -44,7 +90,7 @@ The frontend uses a single public entry point:
 
 The frontend does **not** resolve intents with the Web Speech API. It only captures audio (up to 20 seconds), sends the file to `POST /transcribe`, and shows the backend transcription to make debugging easier.
 
-That endpoint must:
+The implemented endpoint is designed to:
 
 1. receive recorded audio from the frontend
 2. transcribe it to text
@@ -52,7 +98,7 @@ That endpoint must:
 4. execute the corresponding task action in memory
 5. return the transcription, the instruction payload, and the final result
 
-Your backend must also expose:
+The implemented backend also exposes:
 
 - `POST /instruction`
 - `GET /tasks`
@@ -64,9 +110,9 @@ Your backend must also expose:
 Important:
 
 - Use **in-memory storage only**. No database and no files.
-- The frontend is provided and should not be modified as part of the exercise.
-- `POST /instruction` interprets natural-language text and returns a validated route without executing it.
-- `POST /transcribe` accepts audio or manual text, transcribes audio when provided, reuses the same Groq routing service, and executes only the validated task operation against the shared in-memory CRUD store.
+- The frontend was provided by the academy and remains unchanged.
+- `POST /instruction` is implemented to interpret natural-language text and return a validated route without executing it; live provider behavior is not verified.
+- `POST /transcribe` is implemented to accept audio or manual text, transcribe audio when provided, reuse the same Groq routing service, and execute only a validated task operation against the shared in-memory CRUD store. The real Groq flow is not verified.
 
 ---
 
@@ -75,7 +121,7 @@ Important:
 ```text
 voice-command-api/
 |-- .devcontainer/           # Codespaces setup
-|-- frontend/                # Ready-made frontend
+|-- frontend/                # Academy-provided frontend
 |   |-- public/
 |   `-- src/
 |-- src/
@@ -83,7 +129,7 @@ voice-command-api/
 |       |-- api/routes/      # /transcribe, /instruction, /tasks
 |       |-- core/            # Settings and config
 |       |-- schemas/         # Request and response contracts
-|       |-- services/        # Your implementation goes here
+|       |-- services/        # Provider and dispatch services
 |       `-- utils/
 |-- pyproject.toml
 |-- README.md
@@ -109,38 +155,30 @@ If you use Codespaces, the repository already includes a `.devcontainer` prepare
 ### Option B: Local setup
 
 ```bash
-git clone https://github.com/4GeeksAcademy/voice-command-api
+git clone https://github.com/joaquin4446/voice-command-api.git
 cd voice-command-api
-```
-
-Create your own repository and update the remote:
-
-```bash
-git remote set-url origin https://github.com/YOUR_USERNAME/YOUR_REPOSITORY
 ```
 
 ### Backend setup
 
-Create a local `.env` file from `.env.example`, then replace the placeholder with a Groq API key from your own account. Do not commit `.env`, paste its contents into chat, or put the key in frontend variables. `.env` is ignored by Git and the application stores the key as a Pydantic `SecretStr`.
+In an environment where Groq is authorized, create a local `.env` file from `.env.example` and set a permitted Groq API key. Do not commit `.env`, paste its contents into chat, or put the key in frontend variables. `.env` is ignored by Git and the application stores the key as a Pydantic `SecretStr`.
 
 PowerShell example (from the repository root):
 
 ```powershell
-py -m venv .venv
-& .\.venv\Scripts\Activate.ps1
-python -m pip install -e .
-Copy-Item .env.example .env
-# Edit .env locally and set GROQ_API_KEY without sharing it.
-python -m uvicorn src.main:app --reload --host 127.0.0.1 --port 8000
+uv sync
+Copy-Item .env.example .env  # only if .env does not already exist
+# Edit .env locally; never publish the key.
+uv run uvicorn src.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-If the virtual environment and dependencies already exist, activate it and start Uvicorn directly. The API documentation is at `http://127.0.0.1:8000/docs`.
+The API documentation is at `http://127.0.0.1:8000/docs`.
 
-Alternatively, when `uv` is installed, use the existing project configuration:
+If the project virtual environment and dependencies already exist, run Uvicorn with that environment's Python. The automated tests can be run from the repository root with:
 
 ```bash
-uv sync
-uv run uvicorn src.main:app --reload
+uv run python -m unittest discover -s tests -q
+uv run python -m compileall -q src tests
 ```
 
 ### Frontend setup
@@ -159,11 +197,11 @@ The default Vite address is `http://localhost:5173`; for local microphone testin
 
 ---
 
-## 💻 What you need to do
+## 💻 Implemented requirements
 
-- [x] Create a module-level `tasks` list with `id`, `title`, and `done`, using unique incremental IDs.
-- [x] Implement `GET /tasks`, `POST /tasks`, `PUT /tasks/{task_id}`, `PATCH /tasks/{task_id}`, and `DELETE /tasks/{task_id}` using in-memory state.
-- [x] Implement `POST /instruction` to receive `{ "transcription": "..." }`, call Groq, and return **only** routing JSON (no task execution):
+- [x] A module-level `tasks` list with `id`, `title`, and `done` is implemented with unique incremental IDs.
+- [x] `GET /tasks`, `POST /tasks`, `PUT /tasks/{task_id}`, `PATCH /tasks/{task_id}`, and `DELETE /tasks/{task_id}` are implemented using in-memory state.
+- [x] `POST /instruction` receives `{ "transcription": "..." }`, requests Groq routing, and returns **only** validated routing JSON (no task execution). The real provider response is not verified; this is an illustrative API-contract example:
 
 ```json
 {
@@ -173,10 +211,10 @@ The default Vite address is `http://localhost:5173`; for local microphone testin
 }
 ```
 
-- [x] Implement `POST /transcribe` for audio and manual text, reuse the `/instruction` interpretation service, execute the selected action, and return `transcription`, `instruction`, and `result`.
-- [ ] Do not hardcode intent matching with manual rules such as `if "add" in text`.
+- [x] `POST /transcribe` accepts audio and manual text, reuses the instruction interpretation service, executes only an allowlisted action, and returns `transcription`, `instruction`, and `result`. Live Groq execution is not verified.
+- [x] Intent routing is not hardcoded with manual rules such as `if "add" in text`; routing is requested from the model and validated before dispatch.
 
-The task list exists only in process memory and resets when the backend restarts. Groq performs audio transcription with `GROQ_TRANSCRIPTION_MODEL` (default `whisper-large-v3-turbo`) and instruction routing with `GROQ_MODEL` (default `llama-3.1-8b-instant`, JSON Object Mode). Configure `GROQ_API_KEY` in your local `.env` file (never commit it). `REQUEST_TIMEOUT_SECONDS` controls provider timeouts and `ALLOWED_ORIGINS` configures CORS. No real API key or network access is required to run tests: provider SDK calls are mocked.
+The task list exists only in process memory and resets when the backend restarts. The implementation is configured for audio transcription with `GROQ_TRANSCRIPTION_MODEL` (default `whisper-large-v3-turbo`) and instruction routing with `GROQ_MODEL` (default `llama-3.1-8b-instant`, JSON Object Mode); live behavior was not verified. In an authorized environment, configure `GROQ_API_KEY` in a local `.env` file (never commit it). `REQUEST_TIMEOUT_SECONDS` controls provider timeouts and `ALLOWED_ORIGINS` configures CORS. No real API key or network access is required to run tests: provider SDK calls are mocked.
 
 ## API endpoints
 
@@ -190,7 +228,7 @@ The task list exists only in process memory and resets when the backend restarts
 | POST | `/instruction` | Ask Groq for a strictly validated route; does not execute it. |
 | POST | `/transcribe` | Transcribe audio or accept manual text, route it, execute an allowlisted task action, and return the transcription, instruction, and result. |
 
-Example CRUD requests:
+Example CRUD requests (API contract):
 
 ```http
 POST /tasks
@@ -206,28 +244,15 @@ Content-Type: application/json
 {"done":true}
 ```
 
-`POST /instruction` takes `{"transcription":"Agrega comprar leche a mi lista"}`. A successful response has exactly `endpoint`, `method`, and `params`, for example `{"endpoint":"/tasks","method":"POST","params":{"title":"Comprar leche"}}`. `/transcribe` accepts that same JSON transcription, or multipart form data containing `file` and optional `language`. Its successful response shape is `{"transcription":"...","instruction":{"endpoint":"...","method":"...","params":{}},"result":...}`.
+`POST /instruction` takes `{"transcription":"Agrega comprar leche a mi lista"}`. Its response contract has exactly `endpoint`, `method`, and `params`; the examples below are illustrative and were not captured from a real Groq request. `/transcribe` accepts that same JSON transcription, or multipart form data containing `file` and optional `language`. Its designed response contract is `{"transcription":"...","instruction":{"endpoint":"...","method":"...","params":{}},"result":...}`; live provider execution is not verified.
 
 The routing system prompt instructs Groq to return JSON only. The backend validates the JSON structure, allowed path/method combinations, IDs, and operation-specific parameters before dispatch. It does not classify intent using keyword matching. Unsupported routes, malformed model output, ambiguous intent, and provider failures are rejected without executing a task mutation.
 
-## Integration validation
+## Local verification and API contract
 
-Latest local validation (2026-12-16):
+The recorded local validation includes 48/48 automated backend tests, CRUD smoke tests, HTTP/OpenAPI checks, CORS checks, and a successful frontend production build. Groq calls in automated tests are mocked. No successful live Groq interpretation, Whisper transcription, complete natural-language UI flow, or real microphone flow is claimed. The real-service checks previously returned HTTP 403, as described in the delivery note above.
 
-- **Automated backend tests:** 48/48 passed. These mock Groq and verify application behavior; they do not prove live provider integration.
-- **Backend/OpenAPI:** FastAPI started on `127.0.0.1:8000`; `/docs` returned 200 and all CRUD, `/instruction`, and `/transcribe` operations appeared in OpenAPI.
-- **CORS:** preflight from `http://127.0.0.1:5173` returned 200 with the expected allow-origin/method/header fields. An unlisted origin was rejected (400, no allow-origin header).
-- **Frontend:** Vite loaded at `http://127.0.0.1:5173`; TypeScript/Vite production build passed. The browser manual-text request reached `/transcribe` but showed a sanitized 502 after Groq returned 403. Therefore frontend create/list/update/delete through natural-language flow has not been verified against the real LLM.
-- **Direct CRUD smoke test:** create, list, PUT, PATCH, delete, missing-ID 404, and empty-text 422 were checked against the local server. The task was removed after the check. An invalid text request did not change the task list.
-- **Groq live checks (2026-12-16):** one controlled model-list request returned HTTP 403 (`PermissionDeniedError`). The SDK exposed no structured error code/category; the response was only classifiable as a generic forbidden response, so the exact cause (credential, account/project permissions, or another provider policy) is **undetermined**. No retry with an alternate model was made because the account could not be verified and further external calls would not safely distinguish model retirement from account-level denial. The configured model names could not be confirmed as available to this account. Check the key's project/account association, account/API access, and model access in Groq Console; then retry the catalogue and live endpoint checks. No credentials or mock keys should be used to claim success.
-- **Audio/microphone:** no successful live Whisper transcription or real microphone-to-task flow was verified. To finish this check, start backend and frontend, open the Vite URL in a browser, grant microphone permission, choose Spanish, record a spoken command for a few seconds, stop or wait for the 20-second cap, then confirm visible transcription and task result. The recording endpoint accepts up to 25 MiB and supported audio formats.
-- **Frontend dependencies:** `npm audit fix` updated only `frontend/package-lock.json`; the build still passes and `npm audit` reports 0 vulnerabilities. Frontend source files were not changed.
-
-For a manual text-flow check after Groq access is fixed: use the frontend fallback to create a task, then issue list, complete/update, rename, and delete commands. Verify every displayed transcription/instruction/result and confirm the task list after each operation. Repeat with an actual microphone recording. Do not call the project fully end-to-end verified until these real-provider and microphone checks succeed.
-
-Run all automated tests with `python -m unittest discover -s tests -v` (or `uv run python -m unittest discover -s tests -v` when using `uv`).
-
-Example request:
+Run the automated suite from the repository root with `python -m unittest discover -s tests -q` (or `uv run python -m unittest discover -s tests -q` when using `uv`). Run `python -m compileall -q src tests` to check Python compilation. For frontend production compilation, run `npm run build` from `frontend/`.
 
 ```http
 POST /instruction
@@ -236,13 +261,15 @@ Content-Type: application/json
 {"transcription": "Añade comprar leche a mi lista"}
 ```
 
-Example response:
+Example contract response (illustrative; not a captured response from a real Groq call):
 
 ```json
 {"endpoint": "/tasks", "method": "POST", "params": {"title": "Comprar leche"}}
 ```
 
 `POST /instruction` only interprets and validates routing; it does not run the task operation. `POST /transcribe` supports both frontend payload forms:
+
+Example manual-text request (API contract):
 
 ```http
 POST /transcribe
@@ -253,11 +280,13 @@ Content-Type: application/json
 
 or `multipart/form-data` with `file` (audio) and optional `language` (for example `es`). The frontend records up to 20 seconds and currently selects WebM/Opus, MP4, or Ogg/Opus where supported by the browser. The API accepts compatible Groq audio formats up to 25 MiB.
 
-Both request forms return the same `{ "transcription": "...", "instruction": {...}, "result": ... }` contract. Audio is transcribed first; manual text skips speech-to-text. Both then call the existing Groq instruction service and the internal allowlisted task dispatcher. This dispatcher reuses the same CRUD handlers and in-memory list as `/tasks`.
+Both request forms are designed to return the same `{ "transcription": "...", "instruction": {...}, "result": ... }` contract. Audio is transcribed first; manual text skips speech-to-text. Both then use the Groq instruction service and internal allowlisted task dispatcher. This dispatcher reuses the same CRUD handlers and in-memory list as `/tasks`. The examples in this document describe API contracts; they are not evidence of a successful real provider response.
 
-Automated tests validate the contract, mocked Groq integration, and operation dispatch without making real provider calls. Real audio quality/provider behavior and the full browser/microphone integration still need validation; the project is not declared fully finished until that manual browser check is reviewed.
+Automated tests validate the contract, mocked Groq integration, and operation dispatch without making real provider calls. The requested real-provider voice video/GIF could not be produced because of the reported geographic access restriction. Alternative local evidence is documented above; 4Geeks Academy determines whether it can be accepted in place of any required demonstration.
 
 ⚠️ **IMPORTANT:** The frontend does not resolve intents with Web Speech API. It only captures audio (up to 20 seconds), sends it to `POST /transcribe`, and shows backend transcription to debug STT vs. routing issues. Manual fallback sends JSON to that same endpoint and skips audio transcription.
+
+Illustrative response contract (not a real Groq result):
 
 ```json
 {
@@ -287,23 +316,20 @@ If the transcription is correct but the action is wrong, the problem is in `/ins
 
 ---
 
-## ✅ What we will evaluate
+## ✅ Implemented and locally verified
 
-- [ ] `POST /transcribe` accepts audio, transcribes it, and reuses `/instruction` routing logic.
-- [ ] `POST /instruction` receives plain text and returns only routing JSON (no action execution).
-- [ ] `GET /tasks`, `POST /tasks`, `PUT /tasks/{task_id}`, `PATCH /tasks/{task_id}`, and `DELETE /tasks/{task_id}` work correctly with in-memory state.
-- [ ] The frontend displays the transcription returned by the backend to help distinguish STT errors from routing errors.
+- [x] `POST /transcribe` accepts audio or manual text, reuses `/instruction` routing logic, and dispatches allowlisted operations; live Groq execution is not verified.
+- [x] `POST /instruction` validates routing JSON without executing task operations.
+- [x] All five CRUD endpoints operate on in-memory state and are covered by automated tests.
+- [x] The frontend contract displays backend transcription; the real-provider end-to-end voice flow is not verified.
 
 ---
 
-## 📦 How to submit this project
+## 📦 Submission evidence
 
-1. Push your solution to your GitHub repository.
-2. Make sure backend and frontend are included and runnable locally.
-3. Share the repository URL and a short video/GIF showing:
-   - audio recording (20 seconds max),
-   - transcription visible in the frontend,
-   - correct task action execution.
+Submission repository: [github.com/joaquin4446/voice-command-api](https://github.com/joaquin4446/voice-command-api).
+
+The template requests a video or GIF of recording, transcription, and task execution. A real demonstration could not be produced because of the reported geographic access restriction to Groq; no recording has been fabricated or simulated. Complementary evidence includes automated test results, local CRUD, OpenAPI documentation, frontend build, and error-validation tests. This evidence does not automatically replace any mandatory evaluation requirement; 4Geeks Academy determines whether the exception is acceptable.
 
 ---
 
